@@ -1,0 +1,14 @@
+{
+  "phone": {
+    "allowedCharacters": "digits, one optional leading +, spaces, hyphens, dots, parentheses",
+    "minDigits": 7,
+    "maxDigits": 15,
+    "indiaNationalDigits": 10
+  },
+  "email": { "maxLength": 200, "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$" },
+  "slug": { "pattern": "^[a-z0-9][a-z0-9/_-]*$" },
+  "url": { "protocols": ["http:", "https:"] },
+  "name": { "maxLength": 120 },
+  "company": { "maxLength": 160 },
+  "message": { "minLength": 10, "maxLength": 4000 }
+}

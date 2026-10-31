@@ -1,0 +1,14 @@
+{
+  "name": "@fireecms/validation",
+  "version": "1.0.0",
+  "description": "Shared validation rules for FireeCMS (site, web, admin, api)",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "rules.json"
+  ],
+  "license": "UNLICENSED",
+  "private": false
+}
