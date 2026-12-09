@@ -2,10 +2,10 @@
 
 Single source of truth for FireeCMS form validation rules, shared by:
 
-- **fire-site** — marketing forms (contact, pricing, CMS blocks)
-- **fire-web** — tenant app forms
-- **fire-admin** — platform console forms
-- **fire-api** — authoritative server-side validation
+- **fire-site**: marketing forms (contact, pricing, CMS blocks)
+- **fire-web**: tenant app forms
+- **fire-admin**: platform console forms
+- **fire-api**: authoritative server-side validation
 
 The API always re-validates every request. Frontend helpers are for immediate,
 consistent UX; never trust client-side validation alone.
@@ -22,19 +22,19 @@ if (!phone.valid) setError(phone.error!);
 Install from GitHub (public repo):
 
 ```json
-"@fireecms/validation": "github:daxjain789/fire-validation#v1.0.0"
+"@fireecms/validation": "github:daxjain789/fire-validation#v1.1.0"
 ```
 
-`validatePhone` accepts an optional country profile:
+FireeCMS operates in India only, so `validatePhone` accepts Indian numbers only: a 10-digit
+national number written plain or with `+91`, `0091`, `91` or a leading `0`. Other country
+codes are refused. Helpers:
 
 ```ts
-validatePhone(value, {
-  dialCode: '+91',
-  minDigits: 10,
-  maxDigits: 10,
-  countryName: 'India',
-});
+indianNationalNumber('+91 98765 43210') // '9876543210' ('' when invalid)
+formatIndianPhone('09876543210')        // '+91 98765 43210'
 ```
+
+Python mirrors them as `india_national_number` and `format_indian_phone`.
 
 ## Python
 
@@ -47,12 +47,12 @@ phone = validate_phone_number("+91 98765 43210")
 Install from the tagged archive:
 
 ```
-fireecms-validation @ https://github.com/daxjain789/fire-validation/archive/refs/tags/v1.0.0.tar.gz
+fireecms-validation @ https://github.com/daxjain789/fire-validation/archive/refs/tags/v1.1.0.tar.gz
 ```
 
 ## Rules
 
-- Phone: 7–15 digits, one optional leading `+`, separators only; India `+91` requires 10 national digits.
+- Phone (India only): exactly 10 national digits, not starting with 0, optionally prefixed by `+91`, `0091`, `91` or `0`; spaces, hyphens, dots and parentheses allowed between digits. Other country codes are refused.
 - Email: single `@`, valid domain suffix, max 200 chars.
 - Slug: lowercase letters/numbers, `-`, `_`, `/`; must start alphanumeric.
 - URL: absolute `http(s)` URL.

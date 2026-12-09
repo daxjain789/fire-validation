@@ -1,5 +1,5 @@
 /**
- * @fireecms/validation — shared rules for every FireeCMS surface.
+ * @fireecms/validation: shared rules for every FireeCMS surface.
  *
  * The API remains authoritative: these helpers exist so site, web and admin
  * forms behave identically before the request is sent.
@@ -12,9 +12,11 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const SLUG = /^[a-z0-9][a-z0-9/_-]*$/;
 
 const RULES = {
-  phoneDigitsMin: 7,
-  phoneDigitsMax: 15,
+  // India only: a phone number is exactly 10 national digits after +91.
+  phoneDigitsMin: 10,
+  phoneDigitsMax: 10,
   indiaNationalDigits: 10,
+  indiaDialCode: '+91',
   emailMax: 200,
   nameMax: 120,
   companyMax: 160,
@@ -27,16 +29,68 @@ function result(valid, error, value) {
 }
 
 /**
- * Validate a human-entered phone number.
+ * FireeCMS operates in India only, so every phone number is an Indian one: a 10-digit
+ * national number (mobile 6-9xxxxxxxxx, or a landline with its STD code), written plain or
+ * with +91, 0091, 91 or a leading 0. Any other country code is refused.
+ *
+ * Returns the 10 national digits, or '' when the input is not a valid Indian number.
+ */
+function indianNationalNumber(input) {
+  const raw = String(input == null ? '' : input).trim();
+  if (!raw || !PHONE_ALLOWED.test(raw)) return '';
+  if (raw.includes('+') && (!raw.startsWith('+') || (raw.match(/\+/g) || []).length > 1)) return '';
+  let digits = raw.replace(/\D/g, '');
+  if (raw.startsWith('+')) {
+    if (!digits.startsWith('91')) return '';
+    digits = digits.slice(2);
+  } else if (digits.length === 14 && digits.startsWith('0091')) {
+    digits = digits.slice(4);
+  } else if (digits.length === 12 && digits.startsWith('91')) {
+    digits = digits.slice(2);
+  } else if (digits.length === 11 && digits.startsWith('0')) {
+    digits = digits.slice(1);
+  }
+  if (digits.length !== RULES.indiaNationalDigits || digits.startsWith('0')) return '';
+  return digits;
+}
+
+/**
+ * For live input boxes that show a fixed +91: the digits typed or pasted so far, with any
+ * +91 / 0091 / 91 / leading 0 removed, capped at 10. "+91 98765 43210" -> "9876543210",
+ * "0987" -> "987".
+ */
+function indianPhoneDigits(input) {
+  const raw = String(input == null ? '' : input).trim();
+  let digits = raw.replace(/\D/g, '');
+  if (raw.startsWith('+') && digits.startsWith('91')) digits = digits.slice(2);
+  else if (digits.startsWith('0091')) digits = digits.slice(4);
+  else if (digits.length > 10 && digits.startsWith('91')) digits = digits.slice(2);
+  digits = digits.replace(/^0+/, '');
+  return digits.slice(0, RULES.indiaNationalDigits);
+}
+
+/**
+ * True when the input carries another country's code ("+1 415...", "0044 20..."), so a box
+ * that shows a fixed +91 can refuse it instead of reading it as an Indian number.
+ */
+function isForeignPhone(input) {
+  const raw = String(input == null ? '' : input).trim();
+  const digits = raw.replace(/\D/g, '');
+  if (raw.startsWith('+')) return digits.length > 0 && !digits.startsWith('91');
+  return digits.startsWith('00') && !digits.startsWith('0091');
+}
+
+/** "9876543210" (or any accepted form) to "+91 98765 43210"; '' when invalid. */
+function formatIndianPhone(input) {
+  const national = indianNationalNumber(input);
+  return national ? `${RULES.indiaDialCode} ${national.slice(0, 5)} ${national.slice(5)}` : '';
+}
+
+/**
+ * Validate a human-entered phone number (India only, see indianNationalNumber).
  *
  * @param {string|null|undefined} input
- * @param {{
- *   required?: boolean,
- *   dialCode?: string,
- *   minDigits?: number,
- *   maxDigits?: number,
- *   countryName?: string,
- * }} [options]
+ * @param {{ required?: boolean }} [options]
  */
 function validatePhone(input, options = {}) {
   const raw = String(input == null ? '' : input).trim();
@@ -46,10 +100,7 @@ function validatePhone(input, options = {}) {
       : result(true, undefined, '');
   }
   if (!PHONE_ALLOWED.test(raw)) {
-    return result(
-      false,
-      'Use digits only, with an optional leading + and spaces, hyphens, dots or parentheses.'
-    );
+    return result(false, 'Use digits only, with an optional +91 and spaces or hyphens.');
   }
   if (raw.includes('+') && !raw.startsWith('+')) {
     return result(false, "'+' is only allowed at the start of the number.");
@@ -57,33 +108,11 @@ function validatePhone(input, options = {}) {
   if ((raw.match(/\+/g) || []).length > 1) {
     return result(false, 'Only one + is allowed.');
   }
-
-  const digits = raw.replace(/\D/g, '');
-  const dialCode = (options.dialCode || '').replace(/\D/g, '');
-  const hasCustomRange = options.minDigits != null || options.maxDigits != null;
-
-  if (hasCustomRange) {
-    const national = dialCode && digits.startsWith(dialCode) ? digits.slice(dialCode.length) : digits;
-    const min = options.minDigits == null ? 1 : options.minDigits;
-    const max = options.maxDigits == null ? 15 : options.maxDigits;
-    if (national.length < min || national.length > max) {
-      const scope = options.countryName
-        ? `For ${options.countryName}${options.dialCode ? ` (${options.dialCode})` : ''}, `
-        : '';
-      const requirement = min === max ? `exactly ${max} digits` : `${min} to ${max} digits`;
-      return result(false, `${scope}phone number must be ${requirement}`);
-    }
-    return result(true, undefined, raw);
+  if (raw.startsWith('+') && !raw.replace(/\D/g, '').startsWith('91')) {
+    return result(false, 'Only Indian numbers (+91) are supported right now.');
   }
-
-  if (digits.length < RULES.phoneDigitsMin) {
-    return result(false, 'Phone number must contain at least 7 digits.');
-  }
-  if (digits.length > RULES.phoneDigitsMax) {
-    return result(false, 'Phone number cannot exceed 15 digits.');
-  }
-  if (raw.startsWith('+91') && digits.length - 2 !== RULES.indiaNationalDigits) {
-    return result(false, 'For India (+91), enter exactly 10 digits after +91.');
+  if (!indianNationalNumber(raw)) {
+    return result(false, 'Enter a 10-digit Indian phone number, like 98765 43210.');
   }
   return result(true, undefined, raw);
 }
@@ -131,6 +160,10 @@ function validateRequiredText(input, label, options = {}) {
 module.exports = {
   RULES,
   validatePhone,
+  indianNationalNumber,
+  indianPhoneDigits,
+  isForeignPhone,
+  formatIndianPhone,
   validateEmail,
   validateSlug,
   validateUrl,
