@@ -157,6 +157,149 @@ function validateRequiredText(input, label, options = {}) {
   return result(true, undefined, value);
 }
 
+// --- GST identity (India) -------------------------------------------------
+// GST state codes, current. A GSTIN starts with the registrant's state code, and the
+// supplier's code against the place of supply decides CGST + SGST (same state) or IGST.
+const GST_STATES = [
+  { code: '01', name: 'Jammu and Kashmir' },
+  { code: '02', name: 'Himachal Pradesh' },
+  { code: '03', name: 'Punjab' },
+  { code: '04', name: 'Chandigarh' },
+  { code: '05', name: 'Uttarakhand' },
+  { code: '06', name: 'Haryana' },
+  { code: '07', name: 'Delhi' },
+  { code: '08', name: 'Rajasthan' },
+  { code: '09', name: 'Uttar Pradesh' },
+  { code: '10', name: 'Bihar' },
+  { code: '11', name: 'Sikkim' },
+  { code: '12', name: 'Arunachal Pradesh' },
+  { code: '13', name: 'Nagaland' },
+  { code: '14', name: 'Manipur' },
+  { code: '15', name: 'Mizoram' },
+  { code: '16', name: 'Tripura' },
+  { code: '17', name: 'Meghalaya' },
+  { code: '18', name: 'Assam' },
+  { code: '19', name: 'West Bengal' },
+  { code: '20', name: 'Jharkhand' },
+  { code: '21', name: 'Odisha' },
+  { code: '22', name: 'Chhattisgarh' },
+  { code: '23', name: 'Madhya Pradesh' },
+  { code: '24', name: 'Gujarat' },
+  { code: '26', name: 'Dadra and Nagar Haveli and Daman and Diu' },
+  { code: '27', name: 'Maharashtra' },
+  { code: '29', name: 'Karnataka' },
+  { code: '30', name: 'Goa' },
+  { code: '31', name: 'Lakshadweep' },
+  { code: '32', name: 'Kerala' },
+  { code: '33', name: 'Tamil Nadu' },
+  { code: '34', name: 'Puducherry' },
+  { code: '35', name: 'Andaman and Nicobar Islands' },
+  { code: '36', name: 'Telangana' },
+  { code: '37', name: 'Andhra Pradesh' },
+  { code: '38', name: 'Ladakh' },
+  { code: '97', name: 'Other Territory' },
+];
+// Codes that no longer belong to a live state but still appear in GSTINs issued earlier.
+const GST_LEGACY_STATE_CODES = [
+  { code: '25', name: 'Daman and Diu' },
+  { code: '28', name: 'Andhra Pradesh (old)' },
+  { code: '99', name: 'Centre Jurisdiction' },
+];
+const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+const GSTIN_CHARSET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+function normaliseStateName(name) {
+  return String(name == null ? '' : name)
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/[^a-z]/g, '');
+}
+
+/** The GSTN check character for the first 14 characters of a GSTIN. */
+function gstinCheckChar(first14) {
+  let sum = 0;
+  for (let i = 0; i < 14; i += 1) {
+    const value = GSTIN_CHARSET.indexOf(first14[i]);
+    if (value < 0) return '';
+    const product = value * (i % 2 === 0 ? 1 : 2);
+    sum += Math.floor(product / 36) + (product % 36);
+  }
+  return GSTIN_CHARSET[(36 - (sum % 36)) % 36];
+}
+
+function isKnownGstStateCode(code) {
+  return GST_STATES.some((s) => s.code === code) || GST_LEGACY_STATE_CODES.some((s) => s.code === code);
+}
+
+/** "Maharashtra" (any case, spacing or "&") or "27" to "27"; '' when unknown. */
+function gstStateCode(stateOrCode) {
+  const raw = String(stateOrCode == null ? '' : stateOrCode).trim();
+  if (!raw) return '';
+  if (/^\d{1,2}$/.test(raw)) {
+    const code = raw.padStart(2, '0');
+    return isKnownGstStateCode(code) ? code : '';
+  }
+  const key = normaliseStateName(raw);
+  const aliases = { orissa: '21', pondicherry: '34', newdelhi: '07', nctofdelhi: '07', jammuandkashmir: '01', damananddiu: '26', dadraandnagarhaveli: '26' };
+  if (aliases[key]) return aliases[key];
+  const hit = GST_STATES.find((s) => normaliseStateName(s.name) === key);
+  return hit ? hit.code : '';
+}
+
+/** "27" to "Maharashtra"; '' when unknown. */
+function gstStateName(code) {
+  const c = String(code == null ? '' : code).trim().padStart(2, '0');
+  const hit = GST_STATES.find((s) => s.code === c) || GST_LEGACY_STATE_CODES.find((s) => s.code === c);
+  return hit ? hit.name : '';
+}
+
+/**
+ * Validate a GSTIN: 15 characters, a known state code, the holder's PAN in characters 3-12,
+ * and the GSTN check character. Value is returned upper-cased with spaces removed.
+ */
+function validateGstin(input, options = {}) {
+  const value = String(input == null ? '' : input).replace(/\s+/g, '').toUpperCase();
+  if (!value) return options.required ? result(false, 'GSTIN is required') : result(true, undefined, '');
+  if (value.length !== 15) return result(false, 'A GSTIN has 15 characters, like 27AAPFU0939F1ZV.');
+  if (!GSTIN_PATTERN.test(value)) return result(false, 'Enter a valid GSTIN, like 27AAPFU0939F1ZV.');
+  if (!isKnownGstStateCode(value.slice(0, 2))) return result(false, 'The GSTIN starts with an unknown state code.');
+  if (gstinCheckChar(value.slice(0, 14)) !== value[14]) {
+    return result(false, 'This GSTIN fails its check digit. Check it for a typo.');
+  }
+  return result(true, undefined, value);
+}
+
+/** Validate a PAN (10 characters, like ABCDE1234F). Value is returned upper-cased. */
+function validatePan(input, options = {}) {
+  const value = String(input == null ? '' : input).replace(/\s+/g, '').toUpperCase();
+  if (!value) return options.required ? result(false, 'PAN is required') : result(true, undefined, '');
+  if (!PAN_PATTERN.test(value)) return result(false, 'Enter a valid PAN, like ABCDE1234F.');
+  return result(true, undefined, value);
+}
+
+/** The PAN embedded in a GSTIN (characters 3-12), or '' when the GSTIN is invalid. */
+function panFromGstin(gstin) {
+  const checked = validateGstin(gstin);
+  return checked.valid && checked.value ? checked.value.slice(2, 12) : '';
+}
+
+/**
+ * 'intra' (CGST + SGST) when supplier and place of supply share a state, 'inter' (IGST)
+ * when they differ, '' when either side is unknown. Accepts state codes, names or GSTINs.
+ */
+function gstSupplyType(supplierState, placeOfSupply) {
+  const code = (v) => {
+    const raw = String(v == null ? '' : v).trim().toUpperCase();
+    if (raw.length === 15 && validateGstin(raw).valid) return raw.slice(0, 2);
+    return gstStateCode(raw);
+  };
+  const a = code(supplierState);
+  const b = code(placeOfSupply);
+  if (!a || !b) return '';
+  return a === b ? 'intra' : 'inter';
+}
+
 module.exports = {
   RULES,
   validatePhone,
@@ -168,4 +311,13 @@ module.exports = {
   validateSlug,
   validateUrl,
   validateRequiredText,
+  GST_STATES,
+  GST_LEGACY_STATE_CODES,
+  gstinCheckChar,
+  gstStateCode,
+  gstStateName,
+  validateGstin,
+  validatePan,
+  panFromGstin,
+  gstSupplyType,
 };

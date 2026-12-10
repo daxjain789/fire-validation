@@ -1,0 +1,48 @@
+[
+  {
+    "input": "27AAPFU0939F1ZV",
+    "valid": true
+  },
+  {
+    "input": "29AAGCB7383J1Z4",
+    "valid": true
+  },
+  {
+    "input": "24AAACC1206D1ZM",
+    "valid": true
+  },
+  {
+    "input": " 27aapfu0939f1zv ",
+    "valid": true
+  },
+  {
+    "input": "27AAPFU0939F1ZW",
+    "valid": false,
+    "why": "check digit"
+  },
+  {
+    "input": "27AAPFU0939F1Z",
+    "valid": false,
+    "why": "14 chars"
+  },
+  {
+    "input": "00AAPFU0939F1ZV",
+    "valid": false,
+    "why": "state code"
+  },
+  {
+    "input": "27AAPFU0939F1AV",
+    "valid": false,
+    "why": "14th must be Z"
+  },
+  {
+    "input": "2AAAPFU0939F1ZV",
+    "valid": false,
+    "why": "pattern"
+  },
+  {
+    "input": "",
+    "valid": true,
+    "why": "optional empty"
+  }
+]

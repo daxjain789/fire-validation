@@ -130,6 +130,178 @@ def validate_url(value: Any, required: bool = False) -> Optional[str]:
     return val
 
 
+# --- GST identity (India) -----------------------------------------------------
+# Current GST state codes. A GSTIN starts with the registrant's state code, and the
+# supplier's code against the place of supply decides CGST + SGST (same state) or IGST.
+GST_STATES: tuple[tuple[str, str], ...] = (
+    ("01", "Jammu and Kashmir"),
+    ("02", "Himachal Pradesh"),
+    ("03", "Punjab"),
+    ("04", "Chandigarh"),
+    ("05", "Uttarakhand"),
+    ("06", "Haryana"),
+    ("07", "Delhi"),
+    ("08", "Rajasthan"),
+    ("09", "Uttar Pradesh"),
+    ("10", "Bihar"),
+    ("11", "Sikkim"),
+    ("12", "Arunachal Pradesh"),
+    ("13", "Nagaland"),
+    ("14", "Manipur"),
+    ("15", "Mizoram"),
+    ("16", "Tripura"),
+    ("17", "Meghalaya"),
+    ("18", "Assam"),
+    ("19", "West Bengal"),
+    ("20", "Jharkhand"),
+    ("21", "Odisha"),
+    ("22", "Chhattisgarh"),
+    ("23", "Madhya Pradesh"),
+    ("24", "Gujarat"),
+    ("26", "Dadra and Nagar Haveli and Daman and Diu"),
+    ("27", "Maharashtra"),
+    ("29", "Karnataka"),
+    ("30", "Goa"),
+    ("31", "Lakshadweep"),
+    ("32", "Kerala"),
+    ("33", "Tamil Nadu"),
+    ("34", "Puducherry"),
+    ("35", "Andaman and Nicobar Islands"),
+    ("36", "Telangana"),
+    ("37", "Andhra Pradesh"),
+    ("38", "Ladakh"),
+    ("97", "Other Territory"),
+)
+# Retired codes that still appear in GSTINs issued earlier.
+GST_LEGACY_STATE_CODES: tuple[tuple[str, str], ...] = (
+    ("25", "Daman and Diu"),
+    ("28", "Andhra Pradesh (old)"),
+    ("99", "Centre Jurisdiction"),
+)
+GSTIN_PATTERN = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
+PAN_PATTERN = re.compile(r"^[A-Z]{5}[0-9]{4}[A-Z]$")
+_GSTIN_CHARSET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+_STATE_ALIASES = {
+    "orissa": "21",
+    "pondicherry": "34",
+    "newdelhi": "07",
+    "nctofdelhi": "07",
+    "jammuandkashmir": "01",
+    "damananddiu": "26",
+    "dadraandnagarhaveli": "26",
+}
+
+
+def _normalise_state_name(name: Any) -> str:
+    return re.sub(r"[^a-z]", "", ("" if name is None else str(name)).lower().replace("&", "and"))
+
+
+def _known_state_code(code: str) -> bool:
+    return any(c == code for c, _ in GST_STATES) or any(c == code for c, _ in GST_LEGACY_STATE_CODES)
+
+
+def gstin_check_char(first14: str) -> str:
+    """The GSTN check character for the first 14 characters of a GSTIN."""
+    total = 0
+    for i, ch in enumerate(first14[:14]):
+        value = _GSTIN_CHARSET.find(ch)
+        if value < 0:
+            return ""
+        product = value * (1 if i % 2 == 0 else 2)
+        total += product // 36 + product % 36
+    return _GSTIN_CHARSET[(36 - total % 36) % 36]
+
+
+def gst_state_code(state_or_code: Any) -> str:
+    """ "Maharashtra" (any case, spacing or "&") or "27" to "27"; "" when unknown."""
+    raw = ("" if state_or_code is None else str(state_or_code)).strip()
+    if not raw:
+        return ""
+    if re.fullmatch(r"\d{1,2}", raw):
+        code = raw.zfill(2)
+        return code if _known_state_code(code) else ""
+    key = _normalise_state_name(raw)
+    if key in _STATE_ALIASES:
+        return _STATE_ALIASES[key]
+    for code, name in GST_STATES:
+        if _normalise_state_name(name) == key:
+            return code
+    return ""
+
+
+def gst_state_name(code: Any) -> str:
+    """ "27" to "Maharashtra"; "" when unknown."""
+    c = ("" if code is None else str(code)).strip().zfill(2)
+    for known, name in GST_STATES + GST_LEGACY_STATE_CODES:
+        if known == c:
+            return name
+    return ""
+
+
+def validate_gstin(value: Any, required: bool = False) -> Optional[str]:
+    """Validate a GSTIN and return it upper-cased without spaces, or raise ValueError.
+
+    Checks: 15 characters, a known state code, the holder's PAN in characters 3-12 and the
+    GSTN check character.
+    """
+    val = re.sub(r"\s+", "", "" if value is None else str(value)).upper()
+    if not val:
+        if required:
+            raise ValueError("GSTIN is required")
+        return None
+    if len(val) != 15:
+        raise ValueError("A GSTIN has 15 characters, like 27AAPFU0939F1ZV.")
+    if not GSTIN_PATTERN.match(val):
+        raise ValueError("Enter a valid GSTIN, like 27AAPFU0939F1ZV.")
+    if not _known_state_code(val[:2]):
+        raise ValueError("The GSTIN starts with an unknown state code.")
+    if gstin_check_char(val[:14]) != val[14]:
+        raise ValueError("This GSTIN fails its check digit. Check it for a typo.")
+    return val
+
+
+def validate_pan(value: Any, required: bool = False) -> Optional[str]:
+    """Validate a PAN (like ABCDE1234F) and return it upper-cased, or raise ValueError."""
+    val = re.sub(r"\s+", "", "" if value is None else str(value)).upper()
+    if not val:
+        if required:
+            raise ValueError("PAN is required")
+        return None
+    if not PAN_PATTERN.match(val):
+        raise ValueError("Enter a valid PAN, like ABCDE1234F.")
+    return val
+
+
+def pan_from_gstin(gstin: Any) -> str:
+    """The PAN inside a valid GSTIN (characters 3-12), or "" when it is not valid."""
+    try:
+        val = validate_gstin(gstin)
+    except ValueError:
+        return ""
+    return val[2:12] if val else ""
+
+
+def gst_supply_type(supplier_state: Any, place_of_supply: Any) -> str:
+    """ "intra" (CGST + SGST), "inter" (IGST) or "" when either side is unknown.
+
+    Each side may be a state code, a state name or a GSTIN.
+    """
+
+    def code(v: Any) -> str:
+        raw = ("" if v is None else str(v)).strip().upper()
+        if len(raw) == 15:
+            try:
+                return (validate_gstin(raw) or "")[:2]
+            except ValueError:
+                return ""
+        return gst_state_code(raw)
+
+    a, b = code(supplier_state), code(place_of_supply)
+    if not a or not b:
+        return ""
+    return "intra" if a == b else "inter"
+
+
 __all__ = [
     "PHONE_DIGITS_MIN",
     "PHONE_DIGITS_MAX",
@@ -146,4 +318,13 @@ __all__ = [
     "validate_email",
     "validate_slug",
     "validate_url",
+    "GST_STATES",
+    "GST_LEGACY_STATE_CODES",
+    "gstin_check_char",
+    "gst_state_code",
+    "gst_state_name",
+    "validate_gstin",
+    "validate_pan",
+    "pan_from_gstin",
+    "gst_supply_type",
 ]

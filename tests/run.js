@@ -30,3 +30,28 @@ assert.strictEqual(isForeignPhone('0091 98765 43210'), false);
 assert.strictEqual(isForeignPhone('098765 43210'), false);
 assert.strictEqual(isForeignPhone('+'), false);
 console.log(`ok: ${vectors.length} phone vectors and helpers passed`);
+
+const gstin = require('./gstin-vectors.json');
+const gst = require('../index.js');
+for (const vector of gstin) {
+  const r = gst.validateGstin(vector.input);
+  assert.strictEqual(r.valid, vector.valid, `GSTIN ${JSON.stringify(vector.input)} expected valid=${vector.valid} (${r.error || ''})`);
+}
+assert.strictEqual(gst.validateGstin(' 27aapfu0939f1zv ').value, '27AAPFU0939F1ZV');
+assert.strictEqual(gst.validateGstin('', { required: true }).valid, false);
+assert.strictEqual(gst.validatePan('abcde1234f').value, 'ABCDE1234F');
+assert.strictEqual(gst.validatePan('ABCD1234F').valid, false);
+assert.strictEqual(gst.panFromGstin('27AAPFU0939F1ZV'), 'AAPFU0939F');
+assert.strictEqual(gst.gstStateCode('Maharashtra'), '27');
+assert.strictEqual(gst.gstStateCode('tamil  nadu'), '33');
+assert.strictEqual(gst.gstStateCode('Jammu & Kashmir'), '01');
+assert.strictEqual(gst.gstStateCode('Orissa'), '21');
+assert.strictEqual(gst.gstStateCode('7'), '07');
+assert.strictEqual(gst.gstStateCode('Atlantis'), '');
+assert.strictEqual(gst.gstStateName('29'), 'Karnataka');
+assert.strictEqual(gst.gstSupplyType('27AAPFU0939F1ZV', 'Maharashtra'), 'intra');
+assert.strictEqual(gst.gstSupplyType('27', '29AAGCB7383J1Z4'), 'inter');
+assert.strictEqual(gst.gstSupplyType('27', ''), '');
+const rules = require('../rules.json');
+assert.deepStrictEqual(rules.gstStates, gst.GST_STATES, 'rules.json gstStates must match index.js');
+console.log(`ok: ${gstin.length} GSTIN vectors and GST helpers passed`);

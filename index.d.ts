@@ -42,3 +42,23 @@ export declare function validateRequiredText(
   label: string,
   options?: { min?: number; max?: number }
 ): ValidationResult;
+
+export interface GstState { code: string; name: string }
+/** Current GST state codes with their names. */
+export declare const GST_STATES: GstState[];
+/** Retired codes that still appear in older GSTINs (25, 28, 99). */
+export declare const GST_LEGACY_STATE_CODES: GstState[];
+/** GSTN check character for the first 14 characters of a GSTIN. */
+export declare function gstinCheckChar(first14: string): string;
+/** "Maharashtra" or "27" to "27"; '' when unknown. */
+export declare function gstStateCode(stateOrCode: string | null | undefined): string;
+/** "27" to "Maharashtra"; '' when unknown. */
+export declare function gstStateName(code: string | null | undefined): string;
+/** 15 characters, known state code, embedded PAN and the GSTN check character. */
+export declare function validateGstin(input: string | null | undefined, options?: { required?: boolean }): ValidationResult;
+/** 10 characters, like ABCDE1234F. */
+export declare function validatePan(input: string | null | undefined, options?: { required?: boolean }): ValidationResult;
+/** PAN inside a valid GSTIN (characters 3-12), or ''. */
+export declare function panFromGstin(gstin: string | null | undefined): string;
+/** 'intra' (CGST + SGST), 'inter' (IGST) or '' when a side is unknown. Accepts codes, names or GSTINs. */
+export declare function gstSupplyType(supplierState: string | null | undefined, placeOfSupply: string | null | undefined): '' | 'intra' | 'inter';
