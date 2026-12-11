@@ -49,3 +49,31 @@ assert gst_supply_type("27", None) == ""
 rules = json.loads((Path(__file__).parent.parent / "rules.json").read_text())
 assert [(s["code"], s["name"]) for s in rules["gstStates"]] == list(GST_STATES)
 print("ok: GSTIN vectors and GST helpers passed")
+
+# Bank and address rules (v1.3.0)
+from fireecms_validation import validate_bank_account, validate_ifsc, validate_pincode  # noqa: E402
+
+assert validate_ifsc(" hdfc0001234 ") == "HDFC0001234"
+assert validate_ifsc("SBIN0ABC123") == "SBIN0ABC123"
+assert validate_ifsc("") is None
+for bad in ("HDFC1001234", "HDF0001234", "HDFC00012345"):
+    try:
+        validate_ifsc(bad)
+        raise AssertionError(bad)
+    except ValueError:
+        pass
+assert validate_bank_account("5010 0123-4567 89") == "50100123456789"
+for bad in ("12345678", "1234567890123456789", "12345678A9"):
+    try:
+        validate_bank_account(bad)
+        raise AssertionError(bad)
+    except ValueError:
+        pass
+assert validate_pincode("395 007") == "395007"
+for bad in ("095007", "39500"):
+    try:
+        validate_pincode(bad)
+        raise AssertionError(bad)
+    except ValueError:
+        pass
+print("ok: IFSC, bank account and PIN code rules passed")

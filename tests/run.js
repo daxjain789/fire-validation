@@ -55,3 +55,19 @@ assert.strictEqual(gst.gstSupplyType('27', ''), '');
 const rules = require('../rules.json');
 assert.deepStrictEqual(rules.gstStates, gst.GST_STATES, 'rules.json gstStates must match index.js');
 console.log(`ok: ${gstin.length} GSTIN vectors and GST helpers passed`);
+
+// Bank and address rules (v1.3.0)
+assert.strictEqual(gst.validateIfsc(' hdfc0001234 ').value, 'HDFC0001234');
+assert.strictEqual(gst.validateIfsc('SBIN0ABC123').valid, true);
+assert.strictEqual(gst.validateIfsc('HDFC1001234').valid, false);
+assert.strictEqual(gst.validateIfsc('HDF0001234').valid, false);
+assert.strictEqual(gst.validateIfsc('').valid, true);
+assert.strictEqual(gst.validateIfsc('', { required: true }).valid, false);
+assert.strictEqual(gst.validateBankAccount('5010 0123-4567 89').value, '50100123456789');
+assert.strictEqual(gst.validateBankAccount('12345678').valid, false);
+assert.strictEqual(gst.validateBankAccount('1234567890123456789').valid, false);
+assert.strictEqual(gst.validateBankAccount('12345678A9').valid, false);
+assert.strictEqual(gst.validatePincode('395 007').value, '395007');
+assert.strictEqual(gst.validatePincode('095007').valid, false);
+assert.strictEqual(gst.validatePincode('39500').valid, false);
+console.log('ok: IFSC, bank account and PIN code rules passed');

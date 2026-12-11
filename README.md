@@ -22,7 +22,7 @@ if (!phone.valid) setError(phone.error!);
 Install from GitHub (public repo):
 
 ```json
-"@fireecms/validation": "github:daxjain789/fire-validation#v1.2.0"
+"@fireecms/validation": "github:daxjain789/fire-validation#v1.3.0"
 ```
 
 FireeCMS operates in India only, so `validatePhone` accepts Indian numbers only: a 10-digit
@@ -35,6 +35,8 @@ formatIndianPhone('09876543210')        // '+91 98765 43210'
 ```
 
 Python mirrors them as `india_national_number` and `format_indian_phone`.
+
+Bank and address helpers: `validateIfsc`, `validateBankAccount`, `validatePincode` (Python: `validate_ifsc`, `validate_bank_account`, `validate_pincode`).
 
 GST helpers: `validateGstin`, `validatePan`, `panFromGstin`, `gstStateCode`, `gstStateName`, `gstSupplyType`, `GST_STATES` (Python: `validate_gstin`, `validate_pan`, `pan_from_gstin`, `gst_state_code`, `gst_state_name`, `gst_supply_type`, `GST_STATES`).
 
@@ -49,7 +51,7 @@ phone = validate_phone_number("+91 98765 43210")
 Install from the tagged archive:
 
 ```
-fireecms-validation @ https://github.com/daxjain789/fire-validation/archive/refs/tags/v1.2.0.tar.gz
+fireecms-validation @ https://github.com/daxjain789/fire-validation/archive/refs/tags/v1.3.0.tar.gz
 ```
 
 ## Rules
@@ -62,6 +64,9 @@ fireecms-validation @ https://github.com/daxjain789/fire-validation/archive/refs
 - PAN: 10 characters, like `ABCDE1234F`.
 - GST state codes: `GST_STATES` (current codes) and `GST_LEGACY_STATE_CODES` (25, 28, 99, still valid inside older GSTINs). `gstStateCode('Maharashtra') === '27'`.
 - Place of supply: `gstSupplyType(supplier, buyer)` returns `intra` (CGST + SGST), `inter` (IGST) or `''` when a side is unknown. Each side may be a code, a state name or a GSTIN.
+- IFSC: 11 characters, four letters (bank), a zero, six letters or digits (branch), like `HDFC0001234`. Upper-cased, spaces removed.
+- Bank account number: 9 to 18 digits. Spaces and hyphens are removed.
+- PIN code: 6 digits, not starting with 0.
 - Names/messages/company limits live in `rules.json`.
 
 ## Changing a rule

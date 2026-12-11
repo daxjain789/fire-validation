@@ -208,6 +208,9 @@ const GST_LEGACY_STATE_CODES = [
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const GSTIN_CHARSET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const IFSC_PATTERN = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+const BANK_ACCOUNT_PATTERN = /^[0-9]{9,18}$/;
+const PINCODE_PATTERN = /^[1-9][0-9]{5}$/;
 
 function normaliseStateName(name) {
   return String(name == null ? '' : name)
@@ -278,6 +281,31 @@ function validatePan(input, options = {}) {
   return result(true, undefined, value);
 }
 
+/** Validate an IFSC (11 characters, like HDFC0001234: bank code, a zero, branch code). Upper-cased. */
+function validateIfsc(input, options = {}) {
+  const value = String(input == null ? '' : input).replace(/\s+/g, '').toUpperCase();
+  if (!value) return options.required ? result(false, 'IFSC is required') : result(true, undefined, '');
+  if (!IFSC_PATTERN.test(value)) return result(false, 'Enter a valid IFSC, like HDFC0001234.');
+  return result(true, undefined, value);
+}
+
+/** Validate an Indian bank account number: 9 to 18 digits. Spaces and hyphens are removed. */
+function validateBankAccount(input, options = {}) {
+  const value = String(input == null ? '' : input).replace(/[\s-]+/g, '');
+  if (!value) return options.required ? result(false, 'Account number is required') : result(true, undefined, '');
+  if (!/^[0-9]+$/.test(value)) return result(false, 'An account number has digits only.');
+  if (!BANK_ACCOUNT_PATTERN.test(value)) return result(false, 'An account number has 9 to 18 digits.');
+  return result(true, undefined, value);
+}
+
+/** Validate an Indian PIN code: 6 digits, not starting with 0. */
+function validatePincode(input, options = {}) {
+  const value = String(input == null ? '' : input).replace(/\s+/g, '');
+  if (!value) return options.required ? result(false, 'PIN code is required') : result(true, undefined, '');
+  if (!PINCODE_PATTERN.test(value)) return result(false, 'Enter a 6-digit PIN code, like 395007.');
+  return result(true, undefined, value);
+}
+
 /** The PAN embedded in a GSTIN (characters 3-12), or '' when the GSTIN is invalid. */
 function panFromGstin(gstin) {
   const checked = validateGstin(gstin);
@@ -320,4 +348,7 @@ module.exports = {
   validatePan,
   panFromGstin,
   gstSupplyType,
+  validateIfsc,
+  validateBankAccount,
+  validatePincode,
 };

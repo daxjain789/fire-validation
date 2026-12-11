@@ -209,5 +209,18 @@
       "code": "99",
       "name": "Centre Jurisdiction"
     }
-  ]
+  ],
+  "ifsc": {
+    "length": 11,
+    "pattern": "^[A-Z]{4}0[A-Z0-9]{6}$"
+  },
+  "bankAccount": {
+    "minDigits": 9,
+    "maxDigits": 18,
+    "pattern": "^[0-9]{9,18}$"
+  },
+  "pincode": {
+    "length": 6,
+    "pattern": "^[1-9][0-9]{5}$"
+  }
 }

@@ -181,6 +181,9 @@ GST_LEGACY_STATE_CODES: tuple[tuple[str, str], ...] = (
 GSTIN_PATTERN = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
 PAN_PATTERN = re.compile(r"^[A-Z]{5}[0-9]{4}[A-Z]$")
 _GSTIN_CHARSET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+IFSC_PATTERN = re.compile(r"^[A-Z]{4}0[A-Z0-9]{6}$")
+BANK_ACCOUNT_PATTERN = re.compile(r"^[0-9]{9,18}$")
+PINCODE_PATTERN = re.compile(r"^[1-9][0-9]{5}$")
 _STATE_ALIASES = {
     "orissa": "21",
     "pondicherry": "34",
@@ -272,6 +275,44 @@ def validate_pan(value: Any, required: bool = False) -> Optional[str]:
     return val
 
 
+def validate_ifsc(value: Any, required: bool = False) -> Optional[str]:
+    """Validate an IFSC (like HDFC0001234) and return it upper-cased, or raise ValueError."""
+    val = re.sub(r"\s+", "", "" if value is None else str(value)).upper()
+    if not val:
+        if required:
+            raise ValueError("IFSC is required")
+        return None
+    if not IFSC_PATTERN.match(val):
+        raise ValueError("Enter a valid IFSC, like HDFC0001234.")
+    return val
+
+
+def validate_bank_account(value: Any, required: bool = False) -> Optional[str]:
+    """Validate an Indian bank account number (9 to 18 digits); spaces and hyphens are removed."""
+    val = re.sub(r"[\s-]+", "", "" if value is None else str(value))
+    if not val:
+        if required:
+            raise ValueError("Account number is required")
+        return None
+    if not val.isdigit():
+        raise ValueError("An account number has digits only.")
+    if not BANK_ACCOUNT_PATTERN.match(val):
+        raise ValueError("An account number has 9 to 18 digits.")
+    return val
+
+
+def validate_pincode(value: Any, required: bool = False) -> Optional[str]:
+    """Validate an Indian PIN code (6 digits, not starting with 0)."""
+    val = re.sub(r"\s+", "", "" if value is None else str(value))
+    if not val:
+        if required:
+            raise ValueError("PIN code is required")
+        return None
+    if not PINCODE_PATTERN.match(val):
+        raise ValueError("Enter a 6-digit PIN code, like 395007.")
+    return val
+
+
 def pan_from_gstin(gstin: Any) -> str:
     """The PAN inside a valid GSTIN (characters 3-12), or "" when it is not valid."""
     try:
@@ -327,4 +368,7 @@ __all__ = [
     "validate_pan",
     "pan_from_gstin",
     "gst_supply_type",
+    "validate_ifsc",
+    "validate_bank_account",
+    "validate_pincode",
 ]

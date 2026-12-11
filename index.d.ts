@@ -62,3 +62,9 @@ export declare function validatePan(input: string | null | undefined, options?: 
 export declare function panFromGstin(gstin: string | null | undefined): string;
 /** 'intra' (CGST + SGST), 'inter' (IGST) or '' when a side is unknown. Accepts codes, names or GSTINs. */
 export declare function gstSupplyType(supplierState: string | null | undefined, placeOfSupply: string | null | undefined): '' | 'intra' | 'inter';
+/** IFSC: 11 characters, like HDFC0001234 (bank code, a zero, branch code). Value upper-cased. */
+export declare function validateIfsc(input: string | null | undefined, options?: { required?: boolean }): ValidationResult;
+/** Indian bank account number: 9 to 18 digits. Spaces and hyphens are removed. */
+export declare function validateBankAccount(input: string | null | undefined, options?: { required?: boolean }): ValidationResult;
+/** Indian PIN code: 6 digits, not starting with 0. */
+export declare function validatePincode(input: string | null | undefined, options?: { required?: boolean }): ValidationResult;
